@@ -3,10 +3,13 @@
 import { useMemo, useState } from "react";
 import Neural4DEngine from "@/components/observatory/Neural4DEngine";
 import PiTransactionFlowGraph from "@/components/observatory/PiTransactionFlowGraph";
+import { resolveDefaultPiNetwork } from "@/lib/pi-horizon.mjs";
 import type { ObservatoryTelemetry } from "@/lib/obsidian/canvas-mapper";
 
 export default function Home(){
- const [network,setNetwork]=useState<"mainnet"|"testnet">("mainnet");
+ const [network,setNetwork]=useState<"mainnet"|"testnet">(
+  resolveDefaultPiNetwork(process.env.NEXT_PUBLIC_PI_NETWORK)
+ );
  const telemetry=useMemo<ObservatoryTelemetry>(()=>({
   sources:{usgs:0,nasaEonet:0,nasaFirms:0,gdacs:0,gdelt:0,cisaKev:0,who:0,cneos:0},
   sourceStatus:{usgs:"unknown",nasaEonet:"unknown",nasaFirms:"unknown",gdacs:"unknown",gdelt:"unknown",cisaKev:"unknown",who:"unknown",cneos:"unknown"},
