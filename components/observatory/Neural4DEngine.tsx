@@ -192,6 +192,8 @@ export default function Neural4DEngine({ telemetry, network, onNetworkChange, on
     let active = true;
     let timer = 0;
 
+    previousHeartbeatRef.current = null;
+    setPiHeartbeat(null);
     const refreshPiHeartbeat = createSingleFlightTask(async () => {
       if (!active || document.visibilityState === 'hidden') return;
       try {
@@ -200,7 +202,7 @@ export default function Neural4DEngine({ telemetry, network, onNetworkChange, on
           headers: { Accept: 'application/json' },
           signal: AbortSignal.timeout(7000),
         });
-        if (!response.ok) throw new Error('Pi Mainnet heartbeat request failed');
+        if (!response.ok) throw new Error('Selected Pi network heartbeat request failed');
         const payload: unknown = await response.json();
         if (!active) return;
         const next = normalizePiMainnetHeartbeat(payload) as PiHeartbeat;
@@ -511,7 +513,7 @@ export default function Neural4DEngine({ telemetry, network, onNetworkChange, on
     '## Live telemetry snapshot',
     '- Source status: ' + model.dataStatus,
     '- Source timestamp: ' + (model.dataTimestamp || 'unavailable'),
-    '- Rnext: ' + (model.risk * 100).toFixed(1) + '% (heuristic)',
+    '- Rnext: ' + (model.risk === null ? 'unavailable' : (model.risk * 100).toFixed(1) + '% (heuristic)'),
     '- Φπ: ' + engineTelemetry.metrics.phiPi.toFixed(3),
     '- Documented / disputed / symbolic: ' + engineTelemetry.metrics.evidenceDocumented + ' / ' + engineTelemetry.metrics.evidenceDisputed + ' / ' + engineTelemetry.metrics.evidenceSymbolic,
     '- Pi SDK connected: ' + engineTelemetry.piNetwork.sdkConnected,
@@ -551,7 +553,7 @@ export default function Neural4DEngine({ telemetry, network, onNetworkChange, on
         <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Pi {network.toUpperCase()} Horizon heartbeat</p><p className="font-bold text-amber-200">{model.piHeartbeatStatus === 'live' ? 'Live' : model.piHeartbeatStatus === 'stale' ? 'Stale' : 'Unavailable'}</p></div>
         <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Hermes SoloHost</p><p className="font-bold text-emerald-200">{hermesStatus.status === 'live' ? 'Paired · Live' : hermesStatus.status === 'stale' ? 'Paired · Stale' : hermesStatus.status === 'unpaired' ? 'Not paired' : hermesStatus.status === 'signed_out' ? 'Pi sign-in required' : 'Not verified'}</p><p className="mt-1 text-[10px] text-slate-500">{model.densityMultiplier.toFixed(1)}× density · device paired</p></div>
       </div>
-      <p className="mt-2 text-[10px] leading-5 text-slate-500">T uses elapsed browser time and, after two fresh indexed samples, the average Pi ledger-close interval from the same-origin read-only index. Latest ledger: {model.piLedgerSequence ?? '—'} · index sync: {model.piIndexerSyncedAt || '—'}. A Φπ proxy is clearly labelled until a measured ledger pulse is available. Hermes status requires the signed-in Pioneer session and a recent signed device heartbeat; the device&apos;s model provider may be local or remote and is not inferred from pairing. Visual strands do not represent individual transactions.</p>
+      <p className="mt-2 text-[10px] leading-5 text-slate-500">T uses elapsed browser time and, after two fresh Horizon head samples, the measured average ledger-close interval. The Horizon head is not a historical indexer. Latest ledger: {model.piLedgerSequence ?? '—'} · index sync: {model.piIndexerSyncedAt || '—'}. A Φπ proxy is clearly labelled until a measured ledger pulse is available. Hermes status requires the signed-in Pioneer session and a recent signed device heartbeat; the device&apos;s model provider may be local or remote and is not inferred from pairing. Visual strands do not represent individual transactions.</p>
       {model.solutionTrigger && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.04] p-3"><Sparkles className="h-4 w-4 text-amber-200" /><p className="flex-1 text-xs text-amber-100">Risk threshold or local Hermes pairing suggests draft-only agent and hash-only Soroban work.</p><button type="button" onClick={generateSolution} className="rounded bg-emerald-300 px-3 py-2 text-xs font-bold text-slate-950">Draft Agent & Contract</button></div>}
     </section>
   );
