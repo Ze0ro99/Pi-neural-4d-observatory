@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       accounts,
       edges,
       coverageNote: "Bounded sample of the newest 200 Horizon operations. This is not a complete network archive. Mining origin, P2P origin and restriction status are not exposed by this feed; unknown provenance remains neutral."
-    }, { headers: { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=5" } });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json({
       status: "unavailable",
