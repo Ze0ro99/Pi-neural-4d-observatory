@@ -33,3 +33,11 @@ test("fresh response salt changes aliases so wallets cannot be linked across ref
 test("malformed response salt fails closed",()=>{
  assert.throws(()=>pseudonymizePiFlowNetwork({accounts:[],edges:[]},Buffer.alloc(8)),/128-bit/);
 });
+
+
+test("public flow route disables shared and browser caching for per-response pseudonyms", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../app/api/pi/flow/route.ts", import.meta.url), "utf8");
+  assert.match(source, /Cache-Control["']?\s*:\s*["']private, no-store["']/);
+  assert.doesNotMatch(source, /s-maxage|stale-while-revalidate/);
+});
