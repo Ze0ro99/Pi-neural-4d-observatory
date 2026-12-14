@@ -1,5 +1,3 @@
-import ResearchWorkspace from '@/components/ResearchWorkspace';
-
-export default function HomePage() {
-  return <ResearchWorkspace />;
-}
+import { PORTAL } from "@/lib/portal-contract.mjs";
+const features=["4D X/Y/Z/T transaction and heartbeat visualization","Source-backed Mainnet and isolated Testnet telemetry","Velocity metrics with explicit formula and observation window","Interactive pause, replay, filters and 2D accessible fallback","Unknown provenance stays neutral; no identity clustering"];
+export default function Home(){return <main className="page"><div className="top">FORESIGHT PATHS · PORTAL / {PORTAL.id.toUpperCase()}</div><section className="card"><p>INDEPENDENT PRODUCT WORKSPACE</p><h1>Pi Neural 4D Observatory</h1><p>Pi Mainnet telemetry and provenance-aware transaction flow visualization</p><div className="grid">{features.map(item=><div className="item" key={item}>{item}</div>)}</div><p style={{marginTop:28}}>Live capabilities are enabled only after the relevant data contracts, authentication, network isolation and acceptance tests are verified. This starter is not a live payment or forecasting service.</p></section></main>}
