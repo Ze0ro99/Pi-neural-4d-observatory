@@ -29,7 +29,7 @@ const telemetry = {
   sourceStatus: { usgs: 'live', nasaEonet: 'cached', nasaFirms: 'unknown', gdacs: 'unavailable', gdelt: 'live', cisaKev: 'unknown', who: 'unknown', cneos: 'unknown' },
   piNetwork: { sdkConnected: true, premiumActive: false, hermesPaired: false, localModel: 'not reported' },
   metrics: { analysisRecords: 4, evidenceDocumented: 3, evidenceDisputed: 1, evidenceSymbolic: 2, phiPi: 1.4, entropyHpi: 0.5, rNext: 0.46, disinfoPeak: 30, impactBps: 0, resilienceScore: 60, activeAgents: 0, draftContracts: 0, pfoBalanceReadOnly: 0 },
-  metricAvailability: { activeAgents: 'unknown', draftContracts: 'unknown', pfoBalanceReadOnly: 'unknown' },
+  metricAvailability: { activeAgents: 'unknown', draftContracts: 'unknown', pfoBalanceReadOnly: 'unknown', rNext: 'available' },
   scenarios: { chronicFragility: 60, digitalFragmentation: 40, structuralAdaptation: 30, cyberEscalation: null },
   fetchedAtUtc: '2026-12-08T12:00:00Z',
 };
@@ -157,4 +157,16 @@ test('missing Pi ledger sequence is not coerced into a live zero ledger', () => 
   const heartbeat = normalizePiMainnetHeartbeat(invalid, Date.parse('2026-12-08T19:40:00.000Z'));
   assert.equal(heartbeat.status, 'unavailable');
   assert.equal(heartbeat.ledgerSequence, null);
+});
+
+test('unknown Rnext input remains unavailable and cannot trigger a risk-threshold action', () => {
+  const unknown = {
+    ...telemetry,
+    metricAvailability: { ...telemetry.metricAvailability, rNext: 'unknown' },
+  };
+  const result = deriveNeural4DModel(unknown);
+  assert.equal(result.risk, null);
+  assert.equal(result.solutionTrigger, false);
+  const draft = createNeural4DDraft(unknown);
+  assert.equal(draft.riskIndex, null);
 });

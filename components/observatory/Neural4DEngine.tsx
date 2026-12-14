@@ -28,6 +28,8 @@ type HermesStatus = {
 
 type Props = {
   telemetry: ObservatoryTelemetry;
+  network: 'mainnet' | 'testnet';
+  onNetworkChange: (network: 'mainnet' | 'testnet') => void;
   onGenerateSolution?: (draft: ReturnType<typeof createNeural4DDraft>) => void;
 };
 
@@ -107,7 +109,7 @@ function downloadFile(filename: string, content: string, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props) {
+export default function Neural4DEngine({ telemetry, network, onNetworkChange, onGenerateSolution }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState('ALL');
@@ -190,15 +192,17 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
     let active = true;
     let timer = 0;
 
+    previousHeartbeatRef.current = null;
+    setPiHeartbeat(null);
     const refreshPiHeartbeat = createSingleFlightTask(async () => {
       if (!active || document.visibilityState === 'hidden') return;
       try {
-        const response = await fetch('/api/pi/mainnet-heartbeat', {
+        const response = await fetch('/api/pi/heartbeat?network=' + network, {
           cache: 'no-store',
           headers: { Accept: 'application/json' },
           signal: AbortSignal.timeout(7000),
         });
-        if (!response.ok) throw new Error('Pi Mainnet heartbeat request failed');
+        if (!response.ok) throw new Error('Selected Pi network heartbeat request failed');
         const payload: unknown = await response.json();
         if (!active) return;
         const next = normalizePiMainnetHeartbeat(payload) as PiHeartbeat;
@@ -225,7 +229,7 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [network]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -375,7 +379,7 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
 
     for (let i = 0; i < count; i += 1) {
       const t = i / Math.max(1, count - 1);
-      const strand = (Math.sin(i * 12.9898) * 0.5 + Math.cos(i * 4.1414) * 0.25) * (0.25 + model.risk * 0.38);
+      const strand = (Math.sin(i * 12.9898) * 0.5 + Math.cos(i * 4.1414) * 0.25) * (0.25 + (model.risk ?? 0) * 0.38);
       const stage = i % 4;
       const pointColor = phaseColors[stage];
       const pointZ = (stage - 1.5) * 0.9 + Math.sin(i * 0.73) * 0.25;
@@ -431,7 +435,7 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
       gl.useProgram(program);
       gl.uniform1f(gl.getUniformLocation(program, 'uTime'), now);
       gl.uniform1f(gl.getUniformLocation(program, 'uPulse'), model.pulseHz);
-      gl.uniform1f(gl.getUniformLocation(program, 'uRisk'), model.risk);
+      gl.uniform1f(gl.getUniformLocation(program, 'uRisk'), model.risk ?? 0);
       gl.uniform1f(gl.getUniformLocation(program, 'uRotation'), rotationRef.current.yaw);
       gl.uniform1f(gl.getUniformLocation(program, 'uTilt'), rotationRef.current.pitch);
       gl.uniform1f(gl.getUniformLocation(program, 'uPhaseFilter'), phase === 'ALL' ? -1 : NEURAL4D_PHASES.indexOf(phase));
@@ -509,15 +513,16 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
     '## Live telemetry snapshot',
     '- Source status: ' + model.dataStatus,
     '- Source timestamp: ' + (model.dataTimestamp || 'unavailable'),
-    '- Rnext: ' + (model.risk * 100).toFixed(1) + '% (heuristic)',
+    '- Rnext: ' + (model.risk === null ? 'unavailable' : (model.risk * 100).toFixed(1) + '% (heuristic)'),
     '- Φπ: ' + engineTelemetry.metrics.phiPi.toFixed(3),
     '- Documented / disputed / symbolic: ' + engineTelemetry.metrics.evidenceDocumented + ' / ' + engineTelemetry.metrics.evidenceDisputed + ' / ' + engineTelemetry.metrics.evidenceSymbolic,
     '- Pi SDK connected: ' + engineTelemetry.piNetwork.sdkConnected,
     '- Hermes paired: ' + model.hermesConnected,
     '- Hermes last heartbeat: ' + (hermesStatus.lastSeenAt || 'not available'),
-    '- Pi Mainnet index status: ' + model.piHeartbeatStatus,
+    '- Pi network: ' + network.toUpperCase(),
+    '- Pi Horizon status: ' + model.piHeartbeatStatus,
     '- Latest Pi ledger sequence: ' + (model.piLedgerSequence ?? 'unavailable'),
-    '- Pi indexer sync: ' + (model.piIndexerSyncedAt || 'unavailable'),
+    '- Pi Horizon sample: ' + (model.piIndexerSyncedAt || 'unavailable'),
     '- Pulse basis: ' + model.pulseMode,
     '',
     '## Review boundary',
@@ -530,6 +535,7 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-200"><Layers className="h-4 w-4" /> 4D Neural Engine · Local WebGL</p><h2 className="mt-1 text-base font-bold text-white">Detection → Audit → Investigation → Solutions</h2></div>
         <div className="flex flex-wrap gap-2">
+          <label className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200">Network <select aria-label="Pi network" value={network} onChange={(event) => onNetworkChange(event.target.value as 'mainnet' | 'testnet')} className="ml-2 bg-transparent"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select></label>
           <button type="button" onClick={exportCanvas} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200"><Download className="mr-1 inline h-3 w-3" /> .canvas</button>
           <button type="button" onClick={exportMarkdown} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200"><Download className="mr-1 inline h-3 w-3" /> .md</button>
         </div>
@@ -542,12 +548,12 @@ export default function Neural4DEngine({ telemetry, onGenerateSolution }: Props)
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-5">
         <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Verified-source records</p><p className="font-bold text-white">{model.sourceCount}</p></div>
-        <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Rnext heuristic</p><p className="font-bold text-rose-200">{(model.risk * 100).toFixed(1)}%</p></div>
+        <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Rnext heuristic</p><p className="font-bold text-rose-200">{model.risk === null ? 'Unavailable' : (model.risk * 100).toFixed(1) + '%'}</p></div>
         <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">{model.pulseMode === 'pi-mainnet-measured' ? 'Pi ledger pulse (measured)' : 'Φπ pulse proxy (not ledger Hz)'}</p><p className="font-bold text-cyan-200">{model.pulseHz.toFixed(2)} Hz</p></div>
-        <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Pi Mainnet index heartbeat</p><p className="font-bold text-amber-200">{model.piHeartbeatStatus === 'live' ? 'Live' : model.piHeartbeatStatus === 'stale' ? 'Stale' : 'Unavailable'}</p></div>
+        <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Pi {network.toUpperCase()} Horizon heartbeat</p><p className="font-bold text-amber-200">{model.piHeartbeatStatus === 'live' ? 'Live' : model.piHeartbeatStatus === 'stale' ? 'Stale' : 'Unavailable'}</p></div>
         <div className="rounded bg-white/[0.04] p-2"><p className="text-slate-400">Hermes SoloHost</p><p className="font-bold text-emerald-200">{hermesStatus.status === 'live' ? 'Paired · Live' : hermesStatus.status === 'stale' ? 'Paired · Stale' : hermesStatus.status === 'unpaired' ? 'Not paired' : hermesStatus.status === 'signed_out' ? 'Pi sign-in required' : 'Not verified'}</p><p className="mt-1 text-[10px] text-slate-500">{model.densityMultiplier.toFixed(1)}× density · device paired</p></div>
       </div>
-      <p className="mt-2 text-[10px] leading-5 text-slate-500">T uses elapsed browser time and, after two fresh indexed samples, the average Pi ledger-close interval from the same-origin read-only index. Latest ledger: {model.piLedgerSequence ?? '—'} · index sync: {model.piIndexerSyncedAt || '—'}. A Φπ proxy is clearly labelled until a measured ledger pulse is available. Hermes status requires the signed-in Pioneer session and a recent signed device heartbeat; the device&apos;s model provider may be local or remote and is not inferred from pairing. Visual strands do not represent individual transactions.</p>
+      <p className="mt-2 text-[10px] leading-5 text-slate-500">T uses elapsed browser time and, after two fresh Horizon head samples, the measured average ledger-close interval. The Horizon head is not a historical indexer. Latest ledger: {model.piLedgerSequence ?? '—'} · index sync: {model.piIndexerSyncedAt || '—'}. A Φπ proxy is clearly labelled until a measured ledger pulse is available. Hermes status requires the signed-in Pioneer session and a recent signed device heartbeat; the device&apos;s model provider may be local or remote and is not inferred from pairing. Visual strands do not represent individual transactions.</p>
       {model.solutionTrigger && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.04] p-3"><Sparkles className="h-4 w-4 text-amber-200" /><p className="flex-1 text-xs text-amber-100">Risk threshold or local Hermes pairing suggests draft-only agent and hash-only Soroban work.</p><button type="button" onClick={generateSolution} className="rounded bg-emerald-300 px-3 py-2 text-xs font-bold text-slate-950">Draft Agent & Contract</button></div>}
     </section>
   );
