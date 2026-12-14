@@ -1,15 +1,12 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { buildPiNativePaymentNetwork } from "@/lib/pi-transaction-flow.mjs";
+import { pseudonymizePiFlowNetwork } from "@/lib/pi-flow-public-view.mjs";
 import { getPiHorizonBase } from "@/lib/pi-horizon.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
-
-function alias(address: string) {
-  return "W-" + createHash("sha256").update(address).digest("hex").slice(0, 10).toUpperCase();
-}
 
 export async function GET(request: NextRequest) {
   const network = request.nextUrl.searchParams.get("network");
@@ -41,27 +38,8 @@ export async function GET(request: NextRequest) {
       maxEdges: 44,
       verifiedAppReceiptHashes: new Set()
     });
-    const accountAliases = new Map(graph.accounts.map(item => [item.address, alias(item.address)]));
-    const accounts = graph.accounts.map(item => ({
-      id: accountAliases.get(item.address),
-      sentOperations: item.sentOperations,
-      receivedOperations: item.receivedOperations,
-      sentPi: item.sentPi,
-      receivedPi: item.receivedPi,
-      lastActivityAt: item.lastActivityAt
-    }));
-    const edges = graph.edges.map(item => ({
-      id: item.id,
-      from: accountAliases.get(item.from),
-      to: accountAliases.get(item.to),
-      operationCount: item.operationCount,
-      transactionCount: item.transactionCount,
-      nativePiVolume: item.nativePiVolume,
-      amountRecords: item.amountRecords,
-      latestCreatedAt: item.latestCreatedAt,
-      verifiedAppOperationCount: 0,
-      provenance: "unknown"
-    }));
+    const publicView = pseudonymizePiFlowNetwork(graph, randomBytes(16));
+    const { accounts, edges } = publicView;
     return NextResponse.json({
       status: "connected",
       source: "Pi Horizon public operations",
